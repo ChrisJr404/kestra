@@ -37,14 +37,16 @@ export const makeToast = (t: (t:string, options?: Record<string, string>) => str
                 // User cancelled
             });
     },
-    saved: function(name:string, title?:string, options?: Record<string, any>) {
+    saved: function(name:string, title?:string, options?: Record<string, any> & {draft?: boolean}) {
         ElNotification.closeAll();
         const message = options?.multiple
             ? t("multiple saved done", {name})
-            : t("saved done", {name: name});
+            : options?.draft
+                ? t("saved as draft done", {name: name})
+                : t("saved done", {name: name});
         ElNotification({
 
-                title: title || t("saved"),
+                title: title || (options?.draft ? t("saved as draft") : t("saved")),
                 message: this._wrap(message),
                 position: "bottom-right",
                 type: "success",
