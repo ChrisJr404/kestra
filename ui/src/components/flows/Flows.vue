@@ -129,7 +129,8 @@
                                         >
                                             {{ FILTERS.invisibleSpace(scope.row.id) }}
                                         </router-link>
-                                        <el-tag size="small" type="warning" v-if="scope.row.draft" class="me-1">
+                                        <el-tag size="small" type="default" v-if="scope.row.draft" class="me-1">
+                                            <CircleOpacity />
                                             {{ $t('draft') }}
                                         </el-tag>
                                         <MarkdownTooltip
@@ -302,6 +303,7 @@
     import TextBoxSearch from "vue-material-design-icons/TextBoxSearch.vue";
     import FileDocumentCheckOutline from "vue-material-design-icons/FileDocumentCheckOutline.vue";
     import FileDocumentRemoveOutline from "vue-material-design-icons/FileDocumentRemoveOutline.vue";
+    import CircleOpacity from "vue-material-design-icons/CircleOpacity.vue";
     import Play from "vue-material-design-icons/Play.vue";
 
     import IconButton from "../IconButton.vue";

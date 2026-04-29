@@ -14,29 +14,39 @@
             <el-col :span="12" v-if="revisionLeftIndex !== undefined">
                 <div class="revision-select-row">
                     <div class="revision-select">
-                        <el-select v-model="revisionLeftIndex" @change="addQuery">
+                        <el-select v-model="revisionLeftIndex" @change="addQuery" popperClass="revision-combo">
                             <el-option
                                 v-for="item in leftOptions"
                                 :key="item.value"
                                 :label="$t('revision') + ' '+ item.text"
                                 :value="item.value"
-                                class="revision-option"
                             >
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <span> {{ $t("revision") + " " + item.text }}</span>
-                                    <el-tag size="small" type="warning" v-if="item.isDraft" class="ms-1">
+                                <span>{{ $t("revision") + " " + item.text }}</span>
+                                <span>
+                                    <el-tag v-if="item.isDraft" size="small" type="default">
+                                        <CircleOpacity />
                                         {{ $t('draft') }}
                                     </el-tag>
-                                    <span class="revision-timestamp">{{ item.timestamp }}</span>
-                                    <TrashCanOutline
-                                        @mousedown.stop.prevent
-                                        @click.stop.prevent="onDelete(item.value)"
+                                </span>
+                                <span class="revision-timestamp">
+                                    <DateAgo :date="item.timestamp" />
+                                </span>
+
+                                <span>
+                                    <el-button
+                                        :icon="TrashCanOutline"
+                                        size="small"
+                                        @click="onDelete(item.value)"
                                         v-if="item.value !== undefined && currentRevision !== revisionNumber(item.value)"
                                     />
-                                </div>
+                                </span>
                             </el-option>
                         </el-select>
-                        <el-button-group>
+                        <el-tag size="large" type="default" v-if="revisionObject(revisionLeftIndex)?.draft">
+                            <CircleOpacity />
+                            {{ $t('draft') }}
+                        </el-tag>
+                        <el-button-group class="ms-2">
                             <el-button
                                 :icon="Restore"
                                 :disabled="revisionLeftText === currentRevisionWithSource.source"
@@ -55,29 +65,39 @@
             <el-col :span="12" v-if="revisionRightIndex !== undefined">
                 <div class="revision-select-row">
                     <div class="revision-select">
-                        <el-select v-model="revisionRightIndex" @change="addQuery">
+                        <el-select v-model="revisionRightIndex" @change="addQuery" popperClass="revision-combo">
                             <el-option
                                 v-for="item in rightOptions"
                                 :key="item.value"
                                 :label="$t('revision') + ' '+ item.text"
                                 :value="item.value"
-                                class="revision-option"
                             >
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <span> {{ $t("revision") + " " + item.text }}</span>
-                                    <el-tag size="small" type="warning" v-if="item.isDraft" class="ms-1">
+                                <span>{{ $t("revision") + " " + item.text }}</span>
+                                <span>
+                                    <el-tag v-if="item.isDraft" size="small" type="default">
+                                        <CircleOpacity />
                                         {{ $t('draft') }}
                                     </el-tag>
-                                    <span class="revision-timestamp">{{ item.timestamp }}</span>
-                                    <TrashCanOutline
-                                        @mousedown.stop.prevent
-                                        @click.stop.prevent="onDelete(item.value)"
+                                </span>
+                                <span class="revision-timestamp">
+                                    <DateAgo :date="item.timestamp" />
+                                </span>
+
+                                <span>
+                                    <el-button
+                                        :icon="TrashCanOutline"
+                                        size="small"
+                                        @click="onDelete(item.value)"
                                         v-if="item.value !== undefined && currentRevision !== revisionNumber(item.value)"
                                     />
-                                </div>
+                                </span>
                             </el-option>
                         </el-select>
-                        <el-button-group>
+                        <el-tag size="large" type="default" v-if="revisionObject(revisionRightIndex)?.draft">
+                            <CircleOpacity />
+                            {{ $t('draft') }}
+                        </el-tag>
+                        <el-button-group class="ms-2">
                             <el-button
                                 :icon="Restore"
                                 :disabled="revisionRightText === currentRevisionWithSource.source"
@@ -129,6 +149,8 @@
 
     import {useToast} from "../../utils/toast";
     import {useFlowStore} from "../../stores/flow";
+    import CircleOpacity from "vue-material-design-icons/CircleOpacity.vue";
+    import DateAgo from "./DateAgo.vue";
 
     const flowStore = useFlowStore();
 
@@ -210,6 +232,10 @@
 
     function revisionNumber(index: number) {
         return sortedRevisions.value[index].revision;
+    }
+
+    function revisionObject(index: number) {
+        return sortedRevisions.value[index];
     }
 
     function restoreRevision(index: number, revisionSource: string) {
@@ -358,8 +384,23 @@
     load();
 </script>
 
-<style scoped lang="scss">
 
+<style lang="scss">
+    .revision-combo ul {
+        display: table;
+        width: auto;
+        li {
+            display: table-row;
+            padding: 0 0.5rem;
+            > * {
+                display: table-cell;
+                padding: 0 0.5rem;
+            }
+        }
+    }
+</style>
+
+<style scoped lang="scss">
     .revision {
         display: flex;
         flex-direction: column;
@@ -397,29 +438,16 @@
         white-space: nowrap;
     }
 
-    .revision-option {
-        padding-right: 0.5rem;
-        min-width: 350px;
-    }
-
     .revision-number {
         font-weight: 500;
     }
 
     .revision-timestamp {
-        color: #888;
-        font-size: 0.85em;
+        color: var(--el-border-color-light);
+        font-size: var(--el-font-size-small);
     }
 
     .display-select {
         width: 10%;
     }
-
-    .revision-timestamp {
-        color: #888;
-        font-size: 0.85em;
-        text-align: right;
-        flex-shrink: 0;
-    }
-
 </style>
