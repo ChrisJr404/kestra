@@ -18,7 +18,7 @@ import io.kestra.controller.grpc.WorkerJobRequest;
 import io.kestra.controller.grpc.WorkerJobResponse;
 import io.kestra.controller.messages.MessageFormats;
 import io.kestra.controller.messages.RequestOrResponseHeaderFactory;
-import io.kestra.core.models.tasks.WorkerGroup;
+
 import io.kestra.core.queues.BroadcastQueueInterface;
 import io.kestra.core.queues.QueueException;
 import io.kestra.core.runners.WorkerJob;
@@ -44,7 +44,7 @@ import lombok.extern.slf4j.Slf4j;
  * This client:
  * <ul>
  * <li>Opens a bidirectional stream to the controller on startup</li>
- * <li>Sends initial connection info (workerId, workerGroup, maxConcurrency) + initial permits</li>
+ * <li>Sends initial connection info (workerId, workerGroupId, maxConcurrency) + initial permits</li>
  * <li>Receives jobs from the controller and puts them in the local queue</li>
  * <li>Sends ACKs for received jobs along with new permit requests</li>
  * </ul>
@@ -250,8 +250,7 @@ public class WorkerJobFetcher extends WorkerLoop {
     private void sendInitialRequest(ClientCallStreamObserver<WorkerJobRequest> requestStream) {
         int initialPermits = calculatePermits();
 
-        // workerGroup is optional - use empty string for default group
-        final String workerGroup = workerContext.workerGroup();
+        String workerGroupId = workerContext.workerGroupId();
 
         WorkerJobRequest.Builder requestBuilder = WorkerJobRequest.newBuilder()
             .setHeader(RequestOrResponseHeaderFactory.create(workerContext))
@@ -259,7 +258,7 @@ public class WorkerJobFetcher extends WorkerLoop {
             .setConnectionInfo(
                 WorkerConnectionInfo.newBuilder()
                     .setWorkerId(workerContext.workerId())
-                    .setWorkerGroup(workerGroup == null ? "" : workerGroup)
+                    .setWorkerGroupId(workerGroupId)
                     .setMaxConcurrency(workerContext.workerThreads())
                     .build()
             );
@@ -272,7 +271,7 @@ public class WorkerJobFetcher extends WorkerLoop {
         log.info(
             "Connected to controller: workerId={}, workerGroup={}, maxConcurrency={}, initialPermits={}",
             workerContext.workerId(),
-            WorkerGroup.forLog(workerGroup),
+            workerGroupId,
             workerContext.workerThreads(),
             initialPermits
         );

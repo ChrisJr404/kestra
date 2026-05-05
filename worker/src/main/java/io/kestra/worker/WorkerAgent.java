@@ -30,8 +30,10 @@ import io.kestra.core.server.ServiceStateChangeEvent;
 import io.kestra.core.server.ServiceType;
 import io.kestra.core.services.MaintenanceService;
 import io.kestra.core.utils.Disposable;
+import io.kestra.core.worker.WorkerGroups;
 import io.kestra.core.worker.models.WorkerContext;
 import io.kestra.worker.fetchers.WorkerJobFetcher;
+import io.kestra.worker.queues.MonitoredWorkerQueue;
 import io.kestra.worker.senders.WorkerIOSender;
 import io.kestra.worker.services.WorkerConnectionService;
 
@@ -47,8 +49,6 @@ import io.kestra.core.utils.Await;
 @Slf4j
 @Singleton
 public class WorkerAgent extends AbstractService implements Worker {
-
-    private static final String SERVICE_PROPS_WORKER_GROUP = "worker.group";
 
     private final MetricRegistry metricRegistry;
 
@@ -68,8 +68,7 @@ public class WorkerAgent extends AbstractService implements Worker {
 
     private final MaintenanceService maintenanceService;
 
-    private String workerGroup;
-
+    private String workerGroupId;
     private final List<Disposable> disposables = new ArrayList<>();
 
     /**
@@ -108,11 +107,13 @@ public class WorkerAgent extends AbstractService implements Worker {
 
         Stream<String> metrics = Stream.of(
             MetricRegistry.METRIC_WORKER_JOB_THREAD_COUNT,
-            MetricRegistry.METRIC_WORKER_RUNNING_COUNT
+            MetricRegistry.METRIC_WORKER_RUNNING_COUNT,
+            MonitoredWorkerQueue.QUEUE_SIZE,
+            MonitoredWorkerQueue.QUEUE_REMAINING_CAPACITY
         );
 
         return metrics
-            .flatMap(metric -> Optional.ofNullable(metricRegistry.findGauge(metric)).stream())
+            .flatMap(metric -> metricRegistry.findGauges(metric).stream())
             .map(Metric::of)
             .collect(Collectors.toSet());
     }
@@ -121,22 +122,28 @@ public class WorkerAgent extends AbstractService implements Worker {
      * {@inheritDoc}
      **/
     @Override
-    public void start(int numThreads, String workerGroupKey) {
+    public void start(int numThreads) {
         if (!this.initialized.compareAndSet(false, true)) {
             throw new IllegalStateException("Worker already started");
         }
 
-        // Connect to the controller to resolve worker configuration
-        WorkerConnectionService.ConnectionResult connectionResult = workerConnectionService.connect(getId(), workerGroupKey);
-        this.workerGroup = connectionResult.workerGroup();
+        // Connect to the controller and resolve the worker group ID. The controller
+        // returns WorkerGroups.DEFAULT_ID when no specific group is resolved, so this
+        // value is always set.
+        WorkerConnectionService.ConnectionResult connectionResult = workerConnectionService.connect(getId());
+        this.workerGroupId = connectionResult.workerGroupId();
 
         this.setState(ServiceState.CREATED);
 
-        String[] tags = workerGroup == null ? new String[0] : new String[] { MetricRegistry.TAG_WORKER_GROUP, workerGroup };
         // create metrics to store thread count, pending jobs and running jobs, so we can have autoscaling easily
-        this.metricRegistry.gauge(MetricRegistry.METRIC_WORKER_JOB_THREAD_COUNT, MetricRegistry.METRIC_WORKER_JOB_THREAD_COUNT_DESCRIPTION, numThreads, tags);
+        this.metricRegistry.gauge(
+            MetricRegistry.METRIC_WORKER_JOB_THREAD_COUNT,
+            MetricRegistry.METRIC_WORKER_JOB_THREAD_COUNT_DESCRIPTION,
+            numThreads,
+            metricRegistry.workerGroupTags(workerGroupId)
+        );
 
-        WorkerContext workerContext = new WorkerContext(getId(), workerGroup, numThreads);
+        WorkerContext workerContext = new WorkerContext(getId(), workerGroupId, numThreads);
 
         disposables.add(maintenanceService.listen(new MaintenanceService.MaintenanceListener() {
             @Override
@@ -169,11 +176,7 @@ public class WorkerAgent extends AbstractService implements Worker {
         workerJobFetcher.init(workerContext);
         workerIOThreadsExecutor.submit(workerJobFetcher);
 
-        if (workerGroupKey != null) {
-            log.info("Worker started with {} thread(s) in group '{}'", numThreads, workerGroupKey);
-        } else {
-            log.info("Worker started with {} thread(s)", numThreads);
-        }
+        log.info("Worker started with {} thread(s)", numThreads);
     }
 
     private void enterMaintenance() {
@@ -200,7 +203,7 @@ public class WorkerAgent extends AbstractService implements Worker {
     @Override
     protected Map<String, Object> getProperties() {
         Map<String, Object> properties = new HashMap<>();
-        properties.put(SERVICE_PROPS_WORKER_GROUP, workerGroup);
+        properties.put(WorkerGroups.SERVICE_PROPS_KEY, workerGroupId);
         return properties;
     }
 

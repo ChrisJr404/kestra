@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import io.kestra.core.metrics.MetricRegistry;
 import io.kestra.core.runners.WorkerJob;
 import io.kestra.core.utils.ExecutorsUtils;
+import io.kestra.core.worker.WorkerGroups;
 import io.kestra.worker.processors.WorkerJobProcessor;
 import io.kestra.worker.processors.WorkerJobProcessorFactory;
 import io.kestra.worker.queues.WorkerQueue;
@@ -84,7 +85,7 @@ public class WorkerJobExecutor {
             }
 
             // create metrics for pending and running job counts
-            String[] tags = { MetricRegistry.TAG_WORKER_GROUP, context.workerGroup() != null ? context.workerGroup() : "__default__" };
+            String[] tags = metricRegistry.workerGroupTags(context.workerGroupId());
             this.metricRegistry.gauge(MetricRegistry.METRIC_WORKER_PENDING_COUNT, MetricRegistry.METRIC_WORKER_PENDING_COUNT_DESCRIPTION, pendingJobCount, tags);
             this.metricRegistry.gauge(MetricRegistry.METRIC_WORKER_RUNNING_COUNT, MetricRegistry.METRIC_WORKER_RUNNING_COUNT_DESCRIPTION, runningJobCount, tags);
         } else {
