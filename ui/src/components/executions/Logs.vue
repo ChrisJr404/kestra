@@ -8,6 +8,7 @@
                 refresh: {shown: true, callback: loadLogs}
             }"
             @search="filter = $event"
+            @filter="syncFromAppliedFilters"
         />
         <Collapse>
             <KsFormItem v-for="logLevel in currentLevelOrLower" :key="logLevel">
@@ -133,6 +134,7 @@
     import {
         hasUnsupportedRouteLevelComparator,
         normalizeRouteLevelFilter,
+        readAppliedLevelFilter,
         readRouteLevelFilter
     } from "@kestra-io/design-system";
     import {useRouteFilterPolicy} from "@kestra-io/design-system";
@@ -165,6 +167,7 @@
             const {
                 routeValue: routeLevel,
                 effectiveValue: effectiveLevel,
+                syncFromAppliedFilters,
             } = useRouteFilterPolicy({
                 defaultValue: () => defaultLogLevel.value,
                 applyDefaultIfMissing: () => true,
@@ -172,12 +175,14 @@
                 readFromRoute: readRouteLevelFilter,
                 writeToRoute: normalizeRouteLevelFilter,
                 hasUnsupportedRouteValue: hasUnsupportedRouteLevelComparator,
+                readFromAppliedFilters: readAppliedLevelFilter,
             });
 
             return {
                 logExecutionsFilter,
                 routeLevel,
-                effectiveLevel
+                effectiveLevel,
+                syncFromAppliedFilters,
             };
         },
         data() {
